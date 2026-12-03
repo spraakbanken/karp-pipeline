@@ -139,7 +139,7 @@ def import_(pipeline_config: PipelineConfig, instance=MODULE_NAME):
     """
     karp_red_config = KarpRedConfig.model_validate(pipeline_config.modules[instance])
 
-    output_dir = Path(pipeline_config.workdir / "output/karp_red")
+    output_dir = create_output_dir(pipeline_config.workdir) / "karp_red"
     output_dir.mkdir(exist_ok=True)
     karp_red_output = output_dir.absolute() / "import.jsonl"
 
@@ -147,7 +147,12 @@ def import_(pipeline_config: PipelineConfig, instance=MODULE_NAME):
         logger.info(f"Found {output_dir / 'import.jsonl'}")
     else:
         logger.info("Fetching data from Karp red")
-        _karp_cli_entries_export(karp_red_config, pipeline_config.resource_id, karp_red_output)
+        if "resource_id" in pipeline_config.import_settings:
+            # TODO maybe move this to karps settings
+            resource_id = pipeline_config.import_settings["resource_id"]
+        else:
+            resource_id = pipeline_config.resource_id
+        _karp_cli_entries_export(karp_red_config, resource_id, karp_red_output)
 
     source_files = (karp_red_output,)
     suffix = "jsonl"

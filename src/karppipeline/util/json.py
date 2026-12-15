@@ -1,15 +1,7 @@
-from typing import Any, BinaryIO, Final
-import orjson
-
-from pydantic import BaseModel
+from typing import Any, BinaryIO
+from pydantic_core import from_json, to_json
 
 from karppipeline.common import Map
-
-
-def custom_serializer(obj: object) -> object:
-    if isinstance(obj, BaseModel):
-        return obj.model_dump()
-    raise TypeError(f"Type {type(obj)} not serializable")
 
 
 def dump(obj: object, fp: BinaryIO, pretty=False):
@@ -26,24 +18,21 @@ def load(fp: BinaryIO) -> Map:
 
 
 def loads(data: str | bytes) -> Map:
-    return orjson.loads(data)
+    return from_json(data)
 
 
 def load_array(data: bytes) -> list[Any]:
-    return orjson.loads(data)
-
-
-pretty_kwargs: Final[dict[str, int]] = {"option": orjson.OPT_INDENT_2}
+    return from_json(data)
 
 
 def _dumps(obj: object, pretty=False) -> bytes:
     if pretty:
-        return orjson.dumps(obj, default=custom_serializer, **pretty_kwargs)
-    return orjson.dumps(obj, default=custom_serializer)
+        return to_json(obj, indent=2)
+    return to_json(obj)
 
 
 def dump_with_newline(obj: object, fp: BinaryIO) -> None:
     """
     Dump and write directory to fp, with a trailing newline (JSONL)
     """
-    fp.write(orjson.dumps(obj, option=orjson.OPT_APPEND_NEWLINE))
+    fp.write(to_json(obj) + b"\n")

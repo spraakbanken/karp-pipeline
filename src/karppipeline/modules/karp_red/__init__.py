@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 import shlex
 import subprocess
-from typing import Final
+from typing import Final, cast
 from typing import NotRequired, TypedDict
 from karppipeline.common import PipelineException, create_output_dir, get_output_dir
 from karppipeline.execution.dependency import Dependency
@@ -149,7 +149,7 @@ def import_(pipeline_config: PipelineConfig, instance=MODULE_NAME):
         logger.info("Fetching data from Karp red")
         if "resource_id" in pipeline_config.import_settings:
             # TODO maybe move this to karps settings
-            resource_id = pipeline_config.import_settings["resource_id"]
+            resource_id = cast(str, pipeline_config.import_settings["resource_id"])
         else:
             resource_id = pipeline_config.resource_id
         _karp_cli_entries_export(karp_red_config, resource_id, karp_red_output)

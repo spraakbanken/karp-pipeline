@@ -53,7 +53,7 @@ def _run_db(pipeline_config: PipelineConfig, karps_config: KarpsInstallConfig, f
         host_logging = ""
     logger.info("Running MySQL database: %s, source: %s%s", db_name, sqlfile, host_logging)
 
-    cmd = f"mysql {shlex.quote(db_name)}{expr}"
+    cmd = f"mysql --local-infile=1 {shlex.quote(db_name)}{expr}"
     if host:
         cmd = f"ssh {shlex.quote(host)} {shlex.quote(cmd)}"
     run_subprocess(

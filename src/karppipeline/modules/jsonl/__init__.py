@@ -2,7 +2,7 @@ import logging
 from karppipeline.execution.dependency import Dependency
 from karppipeline.models import Entry, PipelineConfig
 
-from karppipeline.common import create_output_dir
+from karppipeline.common import add_to_export_dir, create_output_dir
 from karppipeline.util import json
 
 __all__ = ["export", "dependencies"]
@@ -15,8 +15,8 @@ def export(config: PipelineConfig, _, **_kwargs):
     """
     Writes each entry to file
     """
-
-    fp = open(create_output_dir(config.workdir) / f"{config.resource_id}.jsonl", "wb")
+    target = f"{config.resource_id}.jsonl"
+    fp = open(create_output_dir(config.workdir) / target, "wb")
 
     def task(entry: Entry | None, /) -> Entry | None:
         if not entry:
@@ -25,5 +25,7 @@ def export(config: PipelineConfig, _, **_kwargs):
         logger.debug("jsonl entry task")
         json.dump_with_newline(entry, fp)
         return entry
+
+    add_to_export_dir(config.workdir, ".", (target,))
 
     return task

@@ -2,7 +2,7 @@ from functools import cache, partial
 import logging
 from typing import Callable, Final
 
-from karppipeline.common import create_output_dir
+from karppipeline.common import create_output_dir, add_to_export_dir
 from karppipeline.execution.dependency import Dependency
 from karppipeline.modules import datatransform
 import karppipeline.modules.karps_data.install as backend_install
@@ -24,6 +24,7 @@ __all__ = ["export", "install", "dependencies"]
 logger = logging.getLogger(__name__)
 
 MODULE_NAME: Final[str] = "karps"
+
 
 dependencies = [
     Dependency("karps_config"),
@@ -68,6 +69,14 @@ def export(config: PipelineConfig, module_data, instance: str = MODULE_NAME) -> 
         except StopIteration:
             # if this happens, the entries are exhausted
             sql_gen = None
+
+            # maybe publish SQL also in the future, but format them nicer first
+            add_to_export_dir(
+                config.workdir,
+                MODULE_NAME,
+                ("*.csv", "resource.yaml", "fields.yaml", "global.yaml"),
+            )
+
         return entry
 
     return task

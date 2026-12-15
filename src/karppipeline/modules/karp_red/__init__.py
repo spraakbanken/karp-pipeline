@@ -4,7 +4,7 @@ import shlex
 import subprocess
 from typing import Final, cast
 from typing import NotRequired, TypedDict
-from karppipeline.common import PipelineException, create_output_dir, get_output_dir
+from karppipeline.common import PipelineException, create_output_dir, get_output_dir, add_to_export_dir
 from karppipeline.execution.dependency import Dependency
 from karppipeline.models import ConfiguredField, EntrySchema, PipelineConfig
 from karppipeline.util import fileops, subprocess as internal_subprocess, yaml
@@ -23,6 +23,8 @@ dependencies = [Dependency("jsonl"), Dependency("sbxmetadata", optional=True)]
 
 
 MODULE_NAME: Final[str] = "karp_red"
+
+config_filename = "karp_red_config.yaml"
 
 
 class KarpRedConfig(BaseModel):
@@ -90,8 +92,9 @@ def _create_karp_backend_config(config: PipelineConfig, entry_schema: EntrySchem
 
     output_dir = create_output_dir(config.workdir) / "karp_red"
     output_dir.mkdir(exist_ok=True)
-    with open(output_dir / f"{config.resource_id}.yaml", "w") as fp:
+    with open(output_dir / config_filename, "w") as fp:
         yaml.dump(karp_config, fp)
+    add_to_export_dir(config.workdir, MODULE_NAME, (config_filename,))
 
 
 def install(config: PipelineConfig, uninstall=False, instance=MODULE_NAME):
@@ -99,7 +102,7 @@ def install(config: PipelineConfig, uninstall=False, instance=MODULE_NAME):
     # creating resource with config
     karp_red_config = KarpRedConfig.model_validate(config.modules[instance])
 
-    config_file = get_output_dir(config.workdir) / "karp_red" / f"{config.resource_id}.yaml"
+    config_file = get_output_dir(config.workdir) / "karp_red" / config_filename
 
     if karp_red_config.cli_host:
         # upload config file to server

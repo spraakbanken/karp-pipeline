@@ -41,16 +41,67 @@ def load_config(config_handle: ConfigHandle, ignore_validation=False) -> Pipelin
             raise PipelineException("Invalid YAML configuration file") from e
 
 
-def find_configs() -> list[ConfigHandle]:
-    return list(_find_configs())
+def find_configs(cli_config_path) -> list[ConfigHandle]:
+    return list(_find_configs(cli_config_path))
 
 
-def _find_configs() -> Iterator[ConfigHandle]:
+def _read_yaml(config_path: Path | str) -> Map:
+    with open(config_path) as fp:
+        logger.debug(f"Reading {config_path}")
+        try:
+            return yaml.load(fp)
+        except MarkedYAMLError as e:
+            raise PipelineException(f"Could not parse YAML: {e.problem}{e.problem_mark}")
+        except YAMLError:
+            raise PipelineException(f"Could not parse YAML, check file: {config_path}")
+
+
+def _get_main_config(cli_path: Path | None) -> Map:
+    """
+    Looks for the main config with these alternatives:
+    1. Use --main-config <path_to_config> as a CLI option
+    2. Add the environemnt variable MAIN_CONFIG pointing to this file.
+    3. Create the file at or link to the file from `/etc/karp/pipeline/config.yaml`
+    This precedence is the order listed here.
+    The main configuration does not support the parent-key.
+    """
+    if not cli_path:
+        env_path = os.environ.get("MAIN_CONFIG", None)
+        if not env_path:
+            # fall back to file path. use XDG_CONFIG_HOME if available
+            base = os.environ.get("XDG_CONFIG_HOME") or os.environ.get("HOME")
+            if base is not None:
+                etc_path = Path(base) / ".config/karp-pipeline" / "config.yaml"
+                if etc_path.exists():
+                    config_path = etc_path
+                else:
+                    config_path = None
+            else:
+                config_path = None
+        else:
+            config_path = env_path
+    else:
+        config_path = cli_path
+
+    logger.debug(f"Using main config: {config_path}")
+
+    if config_path:
+        return _read_yaml(config_path)
+    return {}
+
+
+def _find_configs(cli_config_path) -> Iterator[ConfigHandle]:
     """
     Find all available resource configs in $CWD or below in the hierarchy.
     Resolves parent resources by looking for the parent-setting or looking
     one level above for another config.yaml (recursively). If a config.yaml
-    has root: true, the recursion stops and the final parent is resolved.
+    has root: true, the recursion stops with that configuration.
+
+    When the final parent is resolved, all resulting configs are merged with
+    the "main config". Described more in _get_main_config.
+    The main configuration is optional, but useful for setups where developers or
+    environments share field settings, but have different instance settings, such
+    as main installation targets or paths to invoke other systems.
 
     In the same directory as the parents configs there may be another directory
     called "plugins". All Python files from these directories will be collected
@@ -71,14 +122,8 @@ def _find_configs() -> Iterator[ConfigHandle]:
             else:
                 plugin_paths = set()
 
-            with open(config_path) as fp:
-                logger.info(f"Reading {config_path}")
-                try:
-                    return yaml.load(fp), plugin_paths
-                except MarkedYAMLError as e:
-                    raise PipelineException(f"Could not parse YAML: {e.problem}{e.problem_mark}")
-                except YAMLError:
-                    raise PipelineException(f"Could not parse YAML, check file: {config_path}")
+            obj = _read_yaml(config_path)
+            return obj, plugin_paths
         return None, set()
 
     warnings = []
@@ -176,7 +221,11 @@ def _find_configs() -> Iterator[ConfigHandle]:
         current_dir_config["workdir"] = start_path
         children.append((current_dir_config, parent_config_paths, warnings, plugin_paths))
 
+    main_config: dict = _get_main_config(cli_config_path)
+
     for child, parent_config_paths, warnings, child_plugin_paths in children:
+        child = _merge_configs(main_config, child)
+
         child.pop("parent", None)
         plugin_files = list({path for ls in child_plugin_paths for path in ls})
         yield ConfigHandle(

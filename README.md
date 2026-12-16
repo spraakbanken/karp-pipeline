@@ -14,6 +14,7 @@ The pipeline is centered around:
 The main commands that can be invoked are:
 - **run** - do the needed modifications to each entry and output data in new formats (*converters*, *exporters*).
 - **install** - runs commands and moves files, such as adding data to a database, running a command in another tool etc. (*installers*).
+- **clean** - removes output and log directories
 
 ## Preparing a resource
 
@@ -53,6 +54,9 @@ The possible fields in `config.yaml` are (optional unless noted):
     - `categories: <list>`- a list of categories in this field
     - `category_labels: <object>` - an object of category values to the [multi-lang](#multi-lang) type
 
+For settings that are common for a set of resources, see [Configuration inheritance](#configuration-inheritance)
+or [Main configuration](#main-configuration)
+
 ### Multi-lang
 
 In the description above "multi-lang" means an object that may contain language codes or just a string if there is no translation:
@@ -74,6 +78,20 @@ There are two ways for a resource to inherit configuration:
 - `config.yaml` can declare a parent, which must be called `config.yaml`
 - The pipeline will look in the parent directory for a `config.yaml` and use that. This works recursively and may be turned off by adding `root: true` to a configuration.
 
+## Main configuration
+
+While it is possible to factor out instance details, such as the host or paths to another tool, to a parent `config.yaml`,
+it makes it harder to write a configuration that works in many environments.
+
+Instead, a environment-specific configuration file
+that is always included can be added in any of these ways (in order of precedence):
+
+1. The CLI flag `--main-config <path_to_config>`
+2. The environment variable MAIN_CONFIG
+3. By placing the file or a link to the file in `$XDG_CONFIG_HOME/.local/karp-pipeline/config.yaml`
+
+All settings except `parent` and `root` work.
+
 ## CLI
 
 The CLI tool `karp-pipeline` has additional documentation that can be accessed using `karp-pipeline --help` or `karp-pipeline <cmd> --help`
@@ -88,6 +106,13 @@ The generated data is put in a directory called `output`.
 ### install
 
 SBX uses installers for adding resources to our applications and repositories, for example [Karp sök backend](https://github.com/spraakbanken/karp-s-backend).
+
+## Running multiple resources at once
+
+The CLI looks for a `config.yaml` in the directory that it is invoked in. It also looks in subdirectories for
+`config.yaml` and runs all the resources that it finds. If it finds multiple resources, a compact
+output will be presented, with one row per resource. Any other output is found in the resource's `log/` directory.
+It is possible to turn off the compact output using `--no-compact`.
 
 ## modules
 

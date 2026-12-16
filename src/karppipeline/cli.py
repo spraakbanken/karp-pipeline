@@ -94,8 +94,6 @@ def parse_args() -> argparse.Namespace:
     subparsers = parser.add_subparsers(dest="command", required=True, metavar="")
     subparsers.metavar = "COMMAND"
 
-    subparsers.add_parser("clean", help="remove genereated files")
-
     subparsers.add_parser(
         "print-config-tree",
         help="helper to see the configuration hierarchy (using inheritance via structure and root-param or parent-param)",
@@ -151,6 +149,11 @@ The schema is currently *not* enforced for any configurations, so if users can i
             type=str.upper,
             help="Use DEBUG,INFO,WARNING or ERROR (default: INFO)",
         )
+        p.add_argument(
+            "--main-config",
+            help="Path to the main configuration file, merged with all resource configurations.",
+            default=None,
+        )
 
     def add_modules(p: argparse.ArgumentParser):
         p.add_argument(
@@ -167,6 +170,9 @@ The schema is currently *not* enforced for any configurations, so if users can i
             action="store_true",
             default=False,
         )
+
+    p_clean = subparsers.add_parser("clean", help="remove genereated files")
+    add_output_params(p_clean)
 
     p_run = subparsers.add_parser(
         "run",
@@ -215,8 +221,12 @@ def cli():
 
     # again, to this after parse_args to to avoid latency in --help
     logger = logging.getLogger(__name__)
+    cli_config_path = args.main_config
+
+    # setup tmp logging for config discovery
+    karps_logging.setup_resource_logging(Path("."), args.log_level, compact_output=False, json_output=args.json_output)
     try:
-        configs = find_configs()
+        configs = find_configs(cli_config_path)
     except PipelineException as e:
         logger.error(f"Exception for resource: {e.args[0]}")
         return 1
@@ -283,8 +293,12 @@ def cli():
                 # TODO inform user if there was warnings
                 print(f"{green_box()} {config.resource_id}\t success")
         except Exception as e:
+            import pydantic_core
+
             if isinstance(e, PipelineException):
                 logger.error(f"{e.args[0]}")
+            elif isinstance(e, pydantic_core.ValidationError):
+                logger.error(e)
             else:
                 logger.error("Unknown error", exc_info=True)
             if compact_output:

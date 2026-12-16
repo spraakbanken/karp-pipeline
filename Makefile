@@ -18,7 +18,7 @@ fmt:
 
 .PHONY: test
 test:
-	pytest
+	pytest $(ARGS)
 
 .PHONY: check-types
 check-types:

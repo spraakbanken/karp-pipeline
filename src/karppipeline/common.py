@@ -45,4 +45,4 @@ def add_to_export_dir(workdir: Path, prefix: str, paths: Sequence[str]) -> None:
         for filename in (output_dir / prefix_path).glob(path):
             target = export_dir / prefix_path / filename.name
             if not target.exists():
-                target.symlink_to(Path(filename))
+                target.hardlink_to(Path(filename))

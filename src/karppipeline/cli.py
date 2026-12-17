@@ -15,6 +15,9 @@ def clean(configs: list["ConfigHandle"]) -> None:
     import shutil
     import os
     from karppipeline.common import get_log_dir, get_output_dir
+    import logging
+
+    logger = logging.getLogger(__name__)
 
     """
     remove log and output directories for the given resources
@@ -22,8 +25,8 @@ def clean(configs: list["ConfigHandle"]) -> None:
     for resource in configs:
         clean_paths = get_log_dir(resource.workdir), get_output_dir(resource.workdir)
         for path in clean_paths:
+            logger.info(f"Remove {path.relative_to(path.cwd())}")
             if os.path.exists(path):
-                print(f"Remove {path}")
                 shutil.rmtree(path)
 
 
